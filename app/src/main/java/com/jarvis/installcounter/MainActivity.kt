@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -17,6 +19,13 @@ class MainActivity : Activity() {
     private lateinit var countView: TextView
     private lateinit var statusView: TextView
     private lateinit var tokenView: TextView
+    private val refreshHandler = Handler(Looper.getMainLooper())
+    private val refreshTask = object : Runnable {
+        override fun run() {
+            if (::countView.isInitialized) refresh()
+            refreshHandler.postDelayed(this, 1000)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,5 +77,7 @@ class MainActivity : Activity() {
         tokenView.text = prefs.getString("token", "")
     }
 
-    override fun onResume() { super.onResume(); if (::countView.isInitialized) refresh() }
+    override fun onResume() { super.onResume(); refreshHandler.post(refreshTask) }
+
+    override fun onPause() { refreshHandler.removeCallbacks(refreshTask); super.onPause() }
 }
