@@ -40,7 +40,7 @@ class MainActivity : Activity() {
         }
         countView = TextView(this).apply { textSize = 42f; text = "0"; gravity = android.view.Gravity.CENTER }
         statusView = TextView(this).apply { textSize = 16f; gravity = android.view.Gravity.CENTER }
-        tokenView = TextView(this).apply { textSize = 12f; textIsSelectable = true }
+        tokenView = TextView(this).apply { textSize = 12f; isTextSelectable = true }
         val start = Button(this).apply { text = "Запустить приём событий"; setOnClickListener { startReceiver() } }
         val stop = Button(this).apply { text = "Остановить"; setOnClickListener { stopService(Intent(this@MainActivity, InstallReceiverService::class.java)); statusView.text = "Приём остановлен" } }
         val copy = Button(this).apply {
