@@ -39,7 +39,14 @@ class MainActivity : Activity() {
         statusView = TextView(this).apply { textSize = 16f; gravity = android.view.Gravity.CENTER }
         tokenView = TextView(this).apply { textSize = 12f; setTextIsSelectable(true) }
         val start = Button(this).apply { text = "Запустить приём событий"; setOnClickListener { startReceiver() } }
-        val stop = Button(this).apply { text = "Остановить"; setOnClickListener { stopService(Intent(this@MainActivity, InstallReceiverService::class.java)); statusView.text = "Приём остановлен" } }
+        val stop = Button(this).apply {
+            text = "Остановить"
+            setOnClickListener {
+                prefs.edit().putBoolean("auto_start_enabled", false).apply()
+                stopService(Intent(this@MainActivity, InstallReceiverService::class.java))
+                statusView.text = "Приём остановлен. Автозапуск отключён."
+            }
+        }
         val copy = Button(this).apply {
             text = "Скопировать ключ доступа"
             setOnClickListener {
@@ -80,8 +87,14 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)
         }
-        startForegroundService(Intent(this, InstallReceiverService::class.java))
-        statusView.text = "Приём активен на 127.0.0.1:8765 (локально)"
+        try {
+            startForegroundService(Intent(this, InstallReceiverService::class.java))
+            prefs.edit().putBoolean("auto_start_enabled", true).apply()
+            statusView.text = "Приём запущен. Автозапуск после перезагрузки включён."
+        } catch (_: RuntimeException) {
+            prefs.edit().putBoolean("auto_start_enabled", false).apply()
+            statusView.text = "Не удалось запустить службу. Открой приложение и попробуй снова."
+        }
     }
 
     private fun refresh() {
