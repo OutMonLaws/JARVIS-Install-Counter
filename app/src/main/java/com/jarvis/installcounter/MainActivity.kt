@@ -29,10 +29,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!prefs.contains("token")) {
-            val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
-            prefs.edit().putString("token", Base64.encodeToString(bytes, Base64.NO_WRAP or Base64.URL_SAFE)).apply()
-        }
+        if (!prefs.contains("token")) rotateToken()
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -51,6 +48,13 @@ class MainActivity : Activity() {
                 statusView.text = "Ключ скопирован"
             }
         }
+        val rotate = Button(this).apply {
+            text = "СМЕНИТЬ СЕКРЕТНЫЙ КЛЮЧ"
+            setOnClickListener {
+                rotateToken()
+                statusView.text = "Ключ заменён. Старый ключ больше не действует."
+            }
+        }
         root.addView(TextView(this).apply { text = "J.A.R.V.I.S Install Counter"; textSize = 22f })
         root.addView(countView)
         root.addView(TextView(this).apply { text = "Всего принятых событий INSTALL"; gravity = android.view.Gravity.CENTER })
@@ -58,10 +62,18 @@ class MainActivity : Activity() {
         root.addView(start)
         root.addView(stop)
         root.addView(copy)
+        root.addView(rotate)
         root.addView(TextView(this).apply { text = "Секретный ключ для отправителей:" })
         root.addView(tokenView)
         setContentView(root)
         refresh()
+    }
+
+    private fun rotateToken() {
+        val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+        val token = Base64.encodeToString(bytes, Base64.NO_WRAP or Base64.URL_SAFE)
+        prefs.edit().putString("token", token).apply()
+        if (::tokenView.isInitialized) tokenView.text = token
     }
 
     private fun startReceiver() {
