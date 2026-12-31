@@ -1,0 +1,72 @@
+package com.jarvis.installcounter
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import java.security.SecureRandom
+import android.util.Base64
+
+class MainActivity : Activity() {
+    private val prefs by lazy { getSharedPreferences("counter", MODE_PRIVATE) }
+    private lateinit var countView: TextView
+    private lateinit var statusView: TextView
+    private lateinit var tokenView: TextView
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (!prefs.contains("token")) {
+            val bytes = ByteArray(32).also { SecureRandom().nextBytes(it) }
+            prefs.edit().putString("token", Base64.encodeToString(bytes, Base64.NO_WRAP or Base64.URL_SAFE)).apply()
+        }
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(32, 48, 32, 32)
+        }
+        countView = TextView(this).apply { textSize = 42f; text = "0"; gravity = android.view.Gravity.CENTER }
+        statusView = TextView(this).apply { textSize = 16f; gravity = android.view.Gravity.CENTER }
+        tokenView = TextView(this).apply { textSize = 12f; textIsSelectable = true }
+        val start = Button(this).apply { text = "Запустить приём событий"; setOnClickListener { startReceiver() } }
+        val stop = Button(this).apply { text = "Остановить"; setOnClickListener { stopService(Intent(this@MainActivity, InstallReceiverService::class.java)); statusView.text = "Приём остановлен" } }
+        val copy = Button(this).apply {
+            text = "Скопировать ключ доступа"
+            setOnClickListener {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Install counter token", prefs.getString("token", "")))
+                statusView.text = "Ключ скопирован"
+            }
+        }
+        root.addView(TextView(this).apply { text = "J.A.R.V.I.S Install Counter"; textSize = 22f })
+        root.addView(countView)
+        root.addView(TextView(this).apply { text = "Всего принятых событий INSTALL"; gravity = android.view.Gravity.CENTER })
+        root.addView(statusView)
+        root.addView(start)
+        root.addView(stop)
+        root.addView(copy)
+        root.addView(TextView(this).apply { text = "Секретный ключ для отправителей:" })
+        root.addView(tokenView)
+        setContentView(root)
+        refresh()
+    }
+
+    private fun startReceiver() {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)
+        }
+        startForegroundService(Intent(this, InstallReceiverService::class.java))
+        statusView.text = "Приём активен на 127.0.0.1:8765 (локально)"
+    }
+
+    private fun refresh() {
+        countView.text = prefs.getLong("count", 0L).toString()
+        tokenView.text = prefs.getString("token", "")
+    }
+
+    override fun onResume() { super.onResume(); if (::countView.isInitialized) refresh() }
+}
