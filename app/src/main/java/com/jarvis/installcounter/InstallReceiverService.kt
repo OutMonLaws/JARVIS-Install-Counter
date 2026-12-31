@@ -48,7 +48,8 @@ private class InstallHttpServer(private val service: InstallReceiverService) : N
         }
         val expected = service.getSharedPreferences("counter", 0).getString("token", null)
             ?: return newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "UNAUTHORIZED")
-        val supplied = session.headers["authorization"]?.removePrefix("bearer ") ?: ""
+        val authorization = session.headers["authorization"].orEmpty()
+        val supplied = if (authorization.startsWith("Bearer ", ignoreCase = true)) authorization.substring(7) else ""
         if (!MessageDigest.isEqual(expected.toByteArray(), supplied.toByteArray())) {
             return newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "UNAUTHORIZED")
         }
