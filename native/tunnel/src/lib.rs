@@ -1,9 +1,9 @@
 use cloudflare_quick_tunnel::QuickTunnelManager;
-use jni::objects::{JClass, JString};
+use jni::objects::JClass;
 use jni::sys::{jint, jstring};
 use jni::JNIEnv;
 use std::sync::{Mutex, OnceLock};
-use tokio::runtime::Runtime;
+use tokio::runtime::{Builder, Runtime};
 
 struct TunnelState {
     runtime: Runtime,
@@ -29,7 +29,7 @@ pub extern "system" fn Java_com_jarvis_installcounter_InstallReceiverService_nat
         if let Some(current) = slot.as_ref() {
             return Ok(current.handle.url.clone());
         }
-        let runtime = Runtime::Builder::new_multi_thread()
+        let runtime = Builder::new_multi_thread()
             .enable_all()
             .worker_threads(2)
             .build()
