@@ -19,6 +19,7 @@ class MainActivity : Activity() {
     private lateinit var countView: TextView
     private lateinit var statusView: TextView
     private lateinit var tokenView: TextView
+    private lateinit var tunnelView: TextView
     private val refreshHandler = Handler(Looper.getMainLooper())
     private val refreshTask = object : Runnable {
         override fun run() {
@@ -38,6 +39,7 @@ class MainActivity : Activity() {
         countView = TextView(this).apply { textSize = 42f; text = "0"; gravity = android.view.Gravity.CENTER }
         statusView = TextView(this).apply { textSize = 16f; gravity = android.view.Gravity.CENTER }
         tokenView = TextView(this).apply { textSize = 12f; setTextIsSelectable(true) }
+        tunnelView = TextView(this).apply { textSize = 13f; setTextIsSelectable(true) }
         val start = Button(this).apply { text = "Запустить приём событий"; setOnClickListener { startReceiver() } }
         val stop = Button(this).apply {
             text = "Остановить"
@@ -55,6 +57,19 @@ class MainActivity : Activity() {
                 statusView.text = "Ключ скопирован"
             }
         }
+        val copyTunnel = Button(this).apply {
+            text = "Скопировать адрес туннеля"
+            setOnClickListener {
+                val url = prefs.getString("tunnel_url", "").orEmpty()
+                if (url.isNotBlank()) {
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Tunnel URL", url))
+                    statusView.text = "Адрес туннеля скопирован"
+                } else {
+                    statusView.text = "Туннель ещё не подключён"
+                }
+            }
+        }
         val rotate = Button(this).apply {
             text = "СМЕНИТЬ СЕКРЕТНЫЙ КЛЮЧ"
             setOnClickListener {
@@ -66,9 +81,11 @@ class MainActivity : Activity() {
         root.addView(countView)
         root.addView(TextView(this).apply { text = "Всего принятых событий INSTALL"; gravity = android.view.Gravity.CENTER })
         root.addView(statusView)
+        root.addView(tunnelView)
         root.addView(start)
         root.addView(stop)
         root.addView(copy)
+        root.addView(copyTunnel)
         root.addView(rotate)
         root.addView(TextView(this).apply { text = "Секретный ключ для отправителей:" })
         root.addView(tokenView)
@@ -100,6 +117,14 @@ class MainActivity : Activity() {
     private fun refresh() {
         countView.text = prefs.getLong("count", 0L).toString()
         tokenView.text = prefs.getString("token", "")
+        val tunnelStatus = prefs.getString("tunnel_status", "not_started")
+        val tunnelUrl = prefs.getString("tunnel_url", "").orEmpty()
+        tunnelView.text = when (tunnelStatus) {
+            "connected" -> "Туннель подключён:\\n$tunnelUrl"
+            "error" -> "Туннель: ошибка подключения"
+            "stopped" -> "Туннель остановлен"
+            else -> "Туннель: подключение не установлено"
+        }
     }
 
     override fun onResume() { super.onResume(); refreshHandler.post(refreshTask) }
