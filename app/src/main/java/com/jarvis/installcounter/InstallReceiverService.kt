@@ -28,9 +28,47 @@ class InstallReceiverService : Service() {
             startForeground(7, notification)
         }
         server = InstallHttpServer(this).also { it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false) }
+
+        // Start the outbound Quick Tunnel only after the authenticated local
+        // receiver is listening. The tunnel forwards to 127.0.0.1:8765.
+        Thread({
+            try {
+                System.loadLibrary("jarvis_tunnel")
+                val publicUrl = nativeStart(8765)
+                getSharedPreferences("counter", 0).edit()
+                    .putString("tunnel_url", publicUrl)
+                    .putString("tunnel_status", "connected")
+                    .apply()
+                val updated = Notification.Builder(this, CHANNEL)
+                    .setContentTitle("J.A.R.V.I.S Install Counter")
+                    .setContentText("Туннель подключён")
+                    .setSmallIcon(android.R.drawable.stat_notify_sync)
+                    .build()
+                getSystemService(NotificationManager::class.java).notify(7, updated)
+            } catch (error: Throwable) {
+                getSharedPreferences("counter", 0).edit()
+                    .putString("tunnel_url", "")
+                    .putString("tunnel_status", "error")
+                    .apply()
+                android.util.Log.e("InstallCounter", "Quick Tunnel failed to start", error)
+            }
+        }, "jarvis-quick-tunnel").start()
     }
 
+    private external fun nativeStart(port: Int): String?
+
+    private external fun nativeStop()
+
     override fun onDestroy() {
+        try {
+            nativeStop()
+        } catch (_: UnsatisfiedLinkError) {
+            // Native library was not loaded or tunnel never started.
+        }
+        getSharedPreferences("counter", 0).edit()
+            .putString("tunnel_url", "")
+            .putString("tunnel_status", "stopped")
+            .apply()
         server?.stop()
         server = null
         super.onDestroy()
