@@ -1,0 +1,70 @@
+package com.jarvis.installcounter
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import fi.iki.elonen.NanoHTTPD
+import java.security.MessageDigest
+
+class InstallReceiverService : Service() {
+    private var server: InstallHttpServer? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Install counter", NotificationManager.IMPORTANCE_LOW))
+        val notification: Notification = Notification.Builder(this, CHANNEL)
+            .setContentTitle("J.A.R.V.I.S Install Counter")
+            .setContentText("Приём событий установки активен")
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(7, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(7, notification)
+        }
+        server = InstallHttpServer(this).also { it.start(NanoHTTPD.SOCKET_READ_TIMEOUT, false) }
+    }
+
+    override fun onDestroy() {
+        server?.stop()
+        server = null
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object { private const val CHANNEL = "install_counter" }
+}
+
+private class InstallHttpServer(private val service: InstallReceiverService) : NanoHTTPD("127.0.0.1", 8765) {
+    override fun serve(session: IHTTPSession): Response {
+        if (session.method != Method.POST || session.uri != "/install") {
+            return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "NOT_FOUND")
+        }
+        val expected = service.getSharedPreferences("counter", 0).getString("token", null)
+            ?: return newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "UNAUTHORIZED")
+        val supplied = session.headers["authorization"]?.removePrefix("bearer ") ?: ""
+        if (!MessageDigest.isEqual(expected.toByteArray(), supplied.toByteArray())) {
+            return newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "UNAUTHORIZED")
+        }
+        val body = HashMap<String, String>()
+        return try {
+            session.parseBody(body)
+            if (body["postData"]?.trim() != "INSTALL") {
+                newFixedLengthResponse(Response.Status.BAD_REQUEST, MIME_PLAINTEXT, "INVALID_EVENT")
+            } else {
+                val prefs = service.getSharedPreferences("counter", 0)
+                val count = prefs.getLong("count", 0L) + 1L
+                prefs.edit().putLong("count", count).apply()
+                newFixedLengthResponse(Response.Status.OK, MIME_PLAINTEXT, "OK")
+            }
+        } catch (_: Exception) {
+            newFixedLengthResponse(Response.Status.BAD_REQUEST, MIME_PLAINTEXT, "BAD_REQUEST")
+        }
+    }
+}
