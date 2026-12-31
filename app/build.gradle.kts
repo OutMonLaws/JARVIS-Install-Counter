@@ -15,21 +15,24 @@ android {
         versionName = "1.0.0"
     }
 
-    signingConfigs {
-        create("persistentDebug") {
-            storeFile = rootProject.file("app/jarvis-signing.jks")
-            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
-                ?: throw GradleException("Missing ANDROID_KEYSTORE_PASSWORD GitHub Actions secret")
-            keyAlias = System.getenv("ANDROID_KEY_ALIAS")
-                ?: throw GradleException("Missing ANDROID_KEY_ALIAS GitHub Actions secret")
-            keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
-                ?: throw GradleException("Missing ANDROID_KEY_PASSWORD GitHub Actions secret")
+    val signingStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val signingKeyAlias = System.getenv("ANDROID_KEY_ALIAS")
+    val signingKeyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+    val signingStoreFile = rootProject.file("app/jarvis-signing.jks")
+    if (signingStorePassword != null && signingKeyAlias != null &&
+        signingKeyPassword != null && signingStoreFile.exists()) {
+        signingConfigs {
+            create("persistentDebug") {
+                storeFile = signingStoreFile
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
         }
-    }
-
-    buildTypes {
-        getByName("debug") {
-            signingConfig = signingConfigs.getByName("persistentDebug")
+        buildTypes {
+            getByName("debug") {
+                signingConfig = signingConfigs.getByName("persistentDebug")
+            }
         }
     }
 
