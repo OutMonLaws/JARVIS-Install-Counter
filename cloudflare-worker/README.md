@@ -20,6 +20,8 @@ CORS is a browser policy, not authentication. The endpoint is public and can be 
 
 ## Deploy
 
+Run the following commands from the `cloudflare-worker` directory so Wrangler loads this directory's configuration:
+
 1. Install Node.js and Wrangler: `npm install --global wrangler`.
 2. Authenticate: `wrangler login`.
 3. Create the D1 database: `wrangler d1 create jarvis-install-counter`.
