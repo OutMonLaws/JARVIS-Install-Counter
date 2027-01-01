@@ -5,5 +5,5 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "jarvis-install-counter"
-database_id = "REPLACE_WITH_CLOUDFLARE_D1_DATABASE_ID"
+database_id = "799cc60f-394a-4b3e-ba5d-467e78b6bc8e"
 migrations_dir = "migrations"
